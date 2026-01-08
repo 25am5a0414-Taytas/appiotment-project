@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book an Appointment</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #0f172a; --accent: #2563eb; --critical: #ef4444; --standard: #10b981;
+            --light: #f1f5f9; --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        body { font-family: 'Poppins', sans-serif; margin: 0; background: var(--light); color: var(--primary); }
+
+        /* --- NAVIGATION --- */
+        nav {
+            width: 100%; padding: 15px 0; background: white; display: none;
+            justify-content: space-between; align-items: center; box-shadow: var(--shadow);
+            position: sticky; top: 0; z-index: 1000;
+        }
+        .nav-content { width: 90%; margin: auto; display: flex; justify-content: space-between; align-items: center; }
+        .home-btn { cursor: pointer; font-weight: 600; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+
+        /* --- HOME --- */
+        #home-page {
+            height: 100vh; background: linear-gradient(rgba(15, 23, 42, 0.8), rgba(15, 23, 42, 0.8)), 
+            url('https://images.unsplash.com/photo-1505751172107-16016e01a6b8?auto=format&fit=crop&q=80');
+            background-size: cover; background-position: center;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            color: white; text-align: center; padding: 20px;
+        }
+
+        /* --- CARDS --- */
+        .card { background: white; border-radius: 20px; padding: 30px; box-shadow: var(--shadow); width: 100%; box-sizing: border-box; }
+        
+        /* --- CALENDAR --- */
+        .calendar-card { background: white; border-radius: 20px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 20px; }
+        .day-num { padding: 12px; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .day-num.sunday { color: #cbd5e1; cursor: not-allowed; text-decoration: line-through; }
+        .day-num.selected { background: var(--accent); color: white; }
+
+        /* --- ADMIN DASHBOARD --- */
+        #admin-panel { padding: 20px; background: white; border-radius: 20px; box-shadow: var(--shadow); max-width: 1100px; margin: 30px auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        .priority-badge { padding: 4px 8px; border-radius: 5px; font-size: 11px; font-weight: bold; color: white; }
+        .bg-critical { background: var(--critical); }
+        .bg-standard { background: var(--standard); }
+
+        /* --- UTILITY --- */
+        .hidden { display: none !important; }
+        .btn { padding: 12px 25px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .btn-primary { background: var(--accent); color: white; }
+        input, select { width:100%; padding:12px; margin: 8px 0 15px; border: 1px solid #ddd; border-radius:10px; box-sizing:border-box; font-family: inherit; }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; justify-content: center; align-items: center; }
+        .modal-box { background: white; padding: 30px; border-radius: 20px; width: 90%; max-width: 450px; text-align: center; }
+        
+        .password-container { position: relative; }
+        .toggle-password { position: absolute; right: 15px; top: 25px; cursor: pointer; color: #64748b; }
+    </style>
+</head>
+<body>
+
+    <section id="home-page">
+        <h1 style="font-size: 3.5rem; margin: 0;">Book an Appointment</h1>
+        <p style="font-size: 1.2rem; margin: 20px 0 40px;">Professional scheduling with automated prioritization.</p>
+        <button class="btn btn-primary" style="font-size: 1.2rem;" onclick="startApp()">Get Started</button>
+    </section>
+
+    <nav id="top-nav">
+        <div class="nav-content">
+            <div class="home-btn" onclick="goHome()"><i class="fas fa-home"></i> Home</div>
+            <div style="font-weight: bold;">Book an Appointment</div>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <span onclick="openAdminLogin()" style="cursor:pointer; color:#64748b;"><i class="fas fa-lock"></i> Admin</span>
+                <span onclick="popoutAdmin()" style="cursor:pointer; color:var(--accent);" title="Open Admin Separately"><i class="fas fa-external-link-alt"></i></span>
+            </div>
+        </div>
+    </nav>
+
+    <div id="user-registration" class="hidden" style="padding: 40px 0;">
+        <div style="max-width: 450px; margin: auto;" class="card">
+            <h2 style="margin-top: 0;">User Registration</h2>
+            <input type="text" id="reg-name" placeholder="Full Name">
+            <input type="number" id="reg-mobile" placeholder="Mobile Number">
+            <input type="email" id="reg-email" placeholder="Email Address">
+            <select id="reg-priority">
+                <option value="Standard">Standard Priority</option>
+                <option value="Critical">Critical Priority</option>
+            </select>
+            <button class="btn btn-primary" style="width: 100%;" onclick="proceedToCalendar()">View Availability</button>
+        </div>
+    </div>
+
+    <div id="booking-view" class="hidden" style="max-width: 900px; margin: 20px auto; padding: 0 20px;">
+        <div class="calendar-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <button onclick="moveMonth(-1)" style="border:none; background:none; cursor:pointer;"><i class="fas fa-chevron-left"></i></button>
+                <h3 id="month-year-display" style="margin:0; color:var(--accent);"></h3>
+                <button onclick="moveMonth(1)" style="border:none; background:none; cursor:pointer;"><i class="fas fa-chevron-right"></i></button>
+            </div>
+            <div id="calendar-grid" style="display:grid; grid-template-columns:repeat(7, 1fr); gap:5px; text-align:center;"></div>
+        </div>
+        <h3>Select a Time Slot</h3>
+        <div id="slots-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px;"></div>
+    </div>
+
+    <div id="admin-panel" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h2>Management Dashboard</h2>
+            <button class="btn" onclick="goHome()" style="background:#f1f5f9;">Logout</button>
+        </div>
+        <table id="admin-table">
+            <thead>
+                <tr>
+                    <th>Status</th>
+                    <th>User Details</th>
+                    <th>Date/Time</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="admin-table-body"></tbody>
+        </table>
+    </div>
+
+    <div id="admin-login-modal" class="modal">
+        <div class="modal-box">
+            <h3>Admin Portal Access</h3>
+            <input type="text" id="admin-id" placeholder="User ID">
+            <div class="password-container">
+                <input type="password" id="admin-pass" placeholder="Password">
+                <i class="fas fa-eye toggle-password" style="position: absolute; right: 15px; top: 25px; cursor: pointer;" onclick="toggleAdminPass()"></i>
+            </div>
+            <button class="btn btn-primary" style="width:100%;" onclick="attemptAdminLogin()">Login</button>
+        </div>
+    </div>
+
+    <script>
+        // Check for Standalone Mode
+        const urlParams = new URLSearchParams(window.location.search);
+        const isAdminMode = urlParams.get('mode') === 'admin';
+
+        let schedule = JSON.parse(localStorage.getItem('queueData')) || {}; 
+        let currentMonth = new Date();
+        let selectedDate = null;
+        let userData = {};
+
+        window.onload = () => {
+            if(isAdminMode) {
+                document.getElementById('home-page').classList.add('hidden');
+                document.getElementById('admin-panel').classList.remove('hidden');
+                renderAdminQueue();
+            }
+        };
+
+        function startApp() {
+            document.getElementById('home-page').classList.add('hidden');
+            document.getElementById('top-nav').style.display = 'flex';
+            document.getElementById('user-registration').classList.remove('hidden');
+        }
+
+        function goHome() { window.location.href = window.location.pathname; }
+
+        function popoutAdmin() {
+            window.open(window.location.pathname + "?mode=admin", "_blank", "width=1200,height=800");
+        }
+
+        function toggleAdminPass() {
+            const passInput = document.getElementById('admin-pass');
+            passInput.type = passInput.type === 'password' ? 'text' : 'password';
+        }
+
+        function proceedToCalendar() {
+            userData = {
+                name: document.getElementById('reg-name').value,
+                mobile: document.getElementById('reg-mobile').value,
+                email: document.getElementById('reg-email').value,
+                priority: document.getElementById('reg-priority').value
+            };
+            if(!userData.name || !userData.mobile) return alert("Required fields missing.");
+            document.getElementById('user-registration').classList.add('hidden');
+            document.getElementById('booking-view').classList.remove('hidden');
+            renderCalendar();
+        }
+
+        // --- GLITCH FIX: Date Local Mapping ---
+        function getLocalKey(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            const display = document.getElementById('month-year-display');
+            grid.innerHTML = '';
+            const m = currentMonth.getMonth();
+            const y = currentMonth.getFullYear();
+            display.innerText = currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' });
+            ['S','M','T','W','T','F','S'].forEach(d => grid.innerHTML += `<div style="font-weight:bold; padding:10px;">${d}</div>`);
+            const firstDay = new Date(y, m, 1).getDay();
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+            for(let i=0; i<firstDay; i++) grid.innerHTML += `<div></div>`;
+            for(let i=1; i<=daysInMonth; i++) {
+                const dayDate = new Date(y, m, i);
+                const isSun = dayDate.getDay() === 0;
+                const key = getLocalKey(dayDate);
+                const el = document.createElement('div');
+                el.className = `day-num ${isSun ? 'sunday' : ''} ${selectedDate === key ? 'selected' : ''}`;
+                el.innerText = i;
+                if(!isSun) el.onclick = () => { selectedDate = key; renderCalendar(); renderSlots(); };
+                grid.appendChild(el);
+            }
+        }
+
+        function renderSlots() {
+            const grid = document.getElementById('slots-grid');
+            grid.innerHTML = '';
+            ["09:00 AM", "10:00 AM", "11:00 AM", "01:00 PM", "02:00 PM", "03:00 PM"].forEach(time => {
+                const card = document.createElement('div');
+                card.className = 'slot-card';
+                card.style = "background:white; border-radius:15px; padding:20px; border:2px solid #e2e8f0; cursor:pointer; text-align:center;";
+                card.innerHTML = `<strong>${time}</strong><br><small>Queue Slot</small>`;
+                card.onclick = () => {
+                    if(!confirm(`Book ${time} on ${selectedDate}?`)) return;
+                    if(!schedule[selectedDate]) schedule[selectedDate] = {};
+                    if(!schedule[selectedDate][time]) schedule[selectedDate][time] = [];
+                    schedule[selectedDate][time].push({...userData, timestamp: Date.now()});
+                    localStorage.setItem('queueData', JSON.stringify(schedule));
+                    alert("Success.");
+                    goHome();
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        function openAdminLogin() { document.getElementById('admin-login-modal').style.display = 'flex'; }
+        
+        function attemptAdminLogin() {
+            const id = document.getElementById('admin-id').value;
+            const pass = document.getElementById('admin-pass').value;
+            if(id === "bookingapp" && pass === "123456789") {
+                document.getElementById('admin-login-modal').style.display = 'none';
+                document.getElementById('booking-view').classList.add('hidden');
+                document.getElementById('admin-panel').classList.remove('hidden');
+                renderAdminQueue();
+            } else alert("Access Denied.");
+        }
+
+        function renderAdminQueue() {
+            const body = document.getElementById('admin-table-body');
+            body.innerHTML = '';
+            Object.keys(schedule).forEach(date => {
+                Object.keys(schedule[date]).forEach(time => {
+                    const sorted = schedule[date][time].sort((a,b) => (a.priority === b.priority ? a.timestamp - b.timestamp : (a.priority === 'Critical' ? -1 : 1)));
+                    sorted.forEach(user => {
+                        body.innerHTML += `<tr>
+                            <td><span class="priority-badge bg-${user.priority.toLowerCase()}">${user.priority}</span></td>
+                            <td><strong>${user.name}</strong><br><small>${user.mobile}</small></td>
+                            <td>${date} | ${time}</td>
+                            <td>
+                                <button class="btn" style="padding:5px 10px; background:#e2e8f0; font-size:12px;" onclick="reschedule('${date}','${time}',${user.timestamp})">Move</button>
+                                <button class="btn" style="padding:5px 10px; background:#ef4444; color:white; font-size:12px; margin-left:5px;" onclick="deleteBooking('${date}','${time}',${user.timestamp})">Delete</button>
+                            </td>
+                        </tr>`;
+                    });
+                });
+            });
+        }
+
+        function deleteBooking(date, time, ts) {
+            if(!confirm("Are you sure?")) return;
+            schedule[date][time] = schedule[date][time].filter(u => u.timestamp !== ts);
+            localStorage.setItem('queueData', JSON.stringify(schedule));
+            renderAdminQueue();
+        }
+
+        function reschedule(d, t, ts) {
+            const nD = prompt("New Date (YYYY-MM-DD):", d);
+            const nT = prompt("New Time:", t);
+            if(nD && nT) {
+                const idx = schedule[d][t].findIndex(u => u.timestamp === ts);
+                const user = schedule[d][t].splice(idx, 1)[0];
+                if(!schedule[nD]) schedule[nD] = {};
+                if(!schedule[nD][nT]) schedule[nD][nT] = [];
+                schedule[nD][nT].push(user);
+                localStorage.setItem('queueData', JSON.stringify(schedule));
+                renderAdminQueue();
+                alert("Rescheduled.");
+            }
+        }
+
+        function moveMonth(step) { currentMonth.setMonth(currentMonth.getMonth() + step); renderCalendar(); }
+    </script>
+</body>
+</html>
